@@ -46,10 +46,40 @@ else:
 if expenses.empty:
     st.info("No expenses yet. Add your first expense using the form above.")
 else:
-    st.dataframe(expenses, use_container_width=True, hide_index=True)
-
-    st.subheader("Spending by category")
-    spending_by_category = (
-        expenses.groupby("Category")["Amount"].sum().sort_values(ascending=False)
+    # Build the sidebar category filter from existing categories.
+    # Leaving the selection empty shows all categories (and avoids hiding
+    # newly added categories on the next rerun).
+    categories = sorted(expenses["Category"].dropna().unique())
+    st.sidebar.header("Filters")
+    selected_categories = st.sidebar.multiselect(
+        "Filter by category",
+        options=categories,
+        placeholder="All categories",
     )
-    st.bar_chart(spending_by_category)
+
+    if selected_categories:
+        filtered_expenses = expenses[expenses["Category"].isin(selected_categories)]
+    else:
+        filtered_expenses = expenses
+
+    if filtered_expenses.empty:
+        st.info("No expenses match the selected categories.")
+    else:
+        st.dataframe(filtered_expenses, use_container_width=True, hide_index=True)
+
+        # Convert the displayed (possibly filtered) expenses to UTF-8 CSV bytes for download.
+        csv_data = filtered_expenses.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            label="Download expenses as CSV",
+            data=csv_data,
+            file_name="expenses.csv",
+            mime="text/csv",
+        )
+
+        st.subheader("Spending by category")
+        spending_by_category = (
+            filtered_expenses.groupby("Category")["Amount"]
+            .sum()
+            .sort_values(ascending=False)
+        )
+        st.bar_chart(spending_by_category)
